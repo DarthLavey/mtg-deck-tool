@@ -1,0 +1,47 @@
+name: Nightly data update
+
+on:
+  schedule:
+    # 11:23 UTC, about 4:23 AM in Denver. Scryfall rebuilds its files around 10:00 UTC.
+    - cron: '23 11 * * *'
+  workflow_dispatch:        # adds a "Run workflow" button on the Actions tab
+  push:                     # also runs when these two files are added or edited
+    paths:
+      - update-data.mjs
+      - .github/workflows/nightly-data.yml
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: nightly-data
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Collect the latest data
+        run: node update-data.mjs
+
+      - name: Save it to the repository
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p data
+          git add data
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Nightly data update"
+          git pull --rebase
+          git push
+
+      # GitHub Pages does not rebuild by itself after a commit made by a workflow.
+      - name: Republish the site
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Could not republish. The site will read the data straight from the repository instead."

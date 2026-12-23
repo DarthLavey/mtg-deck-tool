@@ -1490,6 +1490,12 @@
   .result-cmdr-body .btn-sm { width: 100%; margin-top: 10px; text-align: center; }
   .result-cmdr-card { cursor: default; display: flex; flex-direction: column; }
   .result-cmdr-body { display: flex; flex-direction: column; flex: 1; } .result-cmdr-body .btn-sm { margin-top: auto; } .result-cmdr-link { align-self: flex-start; margin-bottom: 12px; }
+  .result-wrap { max-width: 860px; }
+  .result-guild { font-family: 'Fredoka One', cursive; font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: var(--text-dim); margin-bottom: 14px; }
+  .result-identity-name { line-height: 1.15; } .result-why-box { color: var(--text); } .result-why-box strong { font-weight: 400; display: block; margin-bottom: 4px; }
+  .result-commanders { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); margin-top: 16px; } .result-cmdr-card { width: auto; }
+  .duo { display: flex; } .duo .pick { width: 50%; } .result-cmdr-card .pick { display: block; width: 100%; } .duo .pick { flex: 1; } .duo { aspect-ratio: 488/680; align-items: center; background: var(--water-deep); }
+  @media (max-width: 480px) { .result-commanders { grid-template-columns: 1fr 1fr; gap: 10px; } .result-cmdr-body { padding: 10px; } .result-wrap { padding: 20px 0; } }
   .hist { font-size: 14px; } .hist li { list-style: none; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); } .hist li span:first-child { flex: 1; min-width: 180px; }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
@@ -1517,7 +1523,7 @@
       <button type="button" class="landing-card playstyle" id="go-quiz">
         <div class="landing-card-emoji">&#127917;</div>
         <div class="landing-card-title">Find My Playstyle</div>
-        <div class="landing-card-desc">New to Magic, or stuck on what to play? Answer 9 quick questions to get your colors and commanders that fit.</div>
+        <div class="landing-card-desc">New to Magic, or stuck on what to play? Answer 13 quick questions to get your colors, your playstyle and commanders that fit.</div>
         <div class="landing-card-cta">Take the quiz</div>
       </button>
       <button type="button" class="landing-card build" id="go-builder">
@@ -1584,7 +1590,7 @@
     <div class="quiz-wrap">
       <button class="back-home-btn" id="quiz-back">← Back to Home</button>
       <div class="quiz-progress-bar"><div class="quiz-progress-fill" id="quiz-progress"></div></div>
-      <div class="quiz-q-num" id="quiz-q-num">Question 1 of 9</div>
+      <div class="quiz-q-num" id="quiz-q-num">Question 1 of 13</div>
       <div class="quiz-question" id="quiz-question"></div>
       <div class="quiz-options" id="quiz-options" role="group"></div>
       <div class="quiz-nav">
@@ -3616,7 +3622,7 @@ function showView(id) {
     if (id === 'landing-view')  tagline.textContent = 'From first quiz to finished deck, on your budget.';
     if (id === 'builder-view') tagline.textContent = 'Pick a commander, set a budget, get a deck.';
     if (id === 'analyzer-view') tagline.textContent = 'Paste a decklist. Get analysis, synergies, and ways to make it sharper.';
-    if (id === 'quiz-view')     tagline.textContent = 'Answer 9 questions and discover your Magic playstyle.';
+    if (id === 'quiz-view')     tagline.textContent = 'Answer 13 questions to find your colors, playstyle and commander.';
     if (id === 'result-view')   tagline.textContent = 'Here\u2019s your Magic personality profile.';
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -3631,114 +3637,90 @@ document.getElementById('result-back').addEventListener('click', function() { sh
 // =============================================================================
 // QUIZ DATA — questions and scoring weights
 // =============================================================================
-// Each answer gives points to W, U, B, R, G.
-// complexityTier: 0=newcomer, 1=casual, 2=experienced, 3=veteran
+// Each answer adds to colors (w) and to playstyles (s). Q1, Q2 and the difficulty answers steer the rest.
+const opt = (emoji, text, w, s, extra) => Object.assign({ emoji, text, w: w || {}, s: s || {} }, extra);
 const QUESTIONS = [
-  // Q1: Experience — neutral weights, just sets complexity tier
-  {
-    q: 'How familiar are you with card games or strategy games?',
-    emoji: '&#127918;',
-    special: 'experience',
-    options: [
-      { text: 'Total newcomer — never played anything like this',        emoji: '&#127807;', w:{W:1,U:1,B:1,R:1,G:1}, tier:0 },
-      { text: 'Casual — board games, mobile games, that sort of thing',  emoji: '&#127922;', w:{W:1,U:0,B:0,R:1,G:1}, tier:1 },
-      { text: 'Experienced — I play TCGs, RPGs, or competitive games',   emoji: '&#9876;&#65039;', w:{U:1,B:1,R:1,G:1,W:0}, tier:2 },
-      { text: 'Veteran — I\u2019ve played Magic or other deep strategy games before', emoji: '&#128081;', w:{U:1,B:1,R:1,G:1,W:1}, tier:3 },
-    ]
-  },
-  // Q2: Class archetype — clear color signals, White boosted on tank
-  {
-    q: 'When you play a video game with character classes, you gravitate toward…',
-    emoji: '&#128737;&#65039;',
-    options: [
-      { text: 'The warrior or fighter — get in there and hit hard',         emoji: '&#9876;&#65039;', w:{R:3,W:2,G:1,U:0,B:0} },
-      { text: 'The rogue or trickster — clever, sneaky, always has an angle', emoji: '&#128009;', w:{B:3,U:1,R:2,W:0,G:0} },
-      { text: 'The mage or strategist — powerful but needs setup time',     emoji: '&#10024;', w:{U:2,B:2,R:1,W:1,G:0} },
-      { text: 'The tank or paladin — tough, protective, hard to take down', emoji: '&#128737;&#65039;', w:{W:3,G:2,U:1,R:0,B:0} },
-      { text: 'The ranger or druid — in harmony with nature, self-sufficient', emoji: '&#127807;', w:{G:3,W:2,R:1,U:0,B:0} },
-    ]
-  },
-  // Q3: World/theme — strong single-color signals, keep as-is
-  {
-    q: 'Which of these worlds sounds most appealing to you?',
-    emoji: '&#127757;',
-    options: [
-      { text: 'Dark and gothic — shadows, death, power at a price',          emoji: '&#128128;', w:{B:4,U:1,R:1,W:0,G:0} },
-      { text: 'Wild and natural — forests, beasts, unstoppable growth',      emoji: '&#127794;', w:{G:4,W:1,R:1,U:0,B:0} },
-      { text: 'Mechanical and clever — gadgets, inventions, intellect',      emoji: '&#9881;&#65039;', w:{U:2,R:2,W:1,G:0,B:1} },
-      { text: 'Noble and protective — honor, light, defending others',       emoji: '&#9728;&#65039;', w:{W:4,G:1,U:1,R:0,B:0} },
-      { text: 'Chaotic and fierce — fire, impulse, living in the moment',   emoji: '&#128293;', w:{R:4,B:1,G:1,W:0,U:0} },
-    ]
-  },
-  // Q4: Personality — White boosted on peacemaker, more spread
-  {
-    q: 'How would your friends describe you?',
-    emoji: '&#128101;',
-    options: [
-      { text: 'The one with a plan — always three steps ahead',     emoji: '&#9876;&#65039;', w:{U:2,B:2,W:1,R:0,G:1} },
-      { text: 'The wildcard — unpredictable and hard to read',     emoji: '&#127922;', w:{R:3,B:1,U:1,W:0,G:1} },
-      { text: 'The peacemaker — reads the room and plays it smart',emoji: '&#129309;', w:{W:3,G:2,U:1,B:0,R:0} },
-      { text: 'The powerhouse — people know not to mess with you', emoji: '&#128170;', w:{G:2,R:2,B:2,W:0,U:0} },
-      { text: 'The helper — you\u2019d rather everyone have a good time', emoji: '&#128578;', w:{W:3,G:2,U:1,B:0,R:0} },
-    ]
-  },
-  // Q5: Complexity — expanded to 4 options, better spread
-  {
-    q: 'When you pick up a new game, you prefer…',
-    emoji: '&#128218;',
-    options: [
-      { text: 'Something simple I can master quickly',                        emoji: '&#127919;', w:{W:2,R:2,G:1,U:0,B:0} },
-      { text: 'A moderate challenge with room to grow',                       emoji: '&#9878;&#65039;', w:{W:1,G:2,R:1,U:1,B:1} },
-      { text: 'Deep and complex — I want lots of options to explore',   emoji: '&#129513;', w:{U:2,B:2,G:1,W:0,R:0} },
-      { text: 'The most difficult thing available — I love mastering hard games', emoji: '&#128081;', w:{U:2,B:3,R:1,W:0,G:0} },
-    ]
-  },
-  // Q6: Victory — rebalanced, White gets more from the defensive win
-  {
-    q: 'What kind of victory feels the best?',
-    emoji: '&#127942;',
-    options: [
-      { text: 'Crushing someone in a direct fight',                          emoji: '&#128165;', w:{R:3,G:2,W:1,U:0,B:0} },
-      { text: 'Pulling off a plan that took ages to set up',                 emoji: '&#129710;', w:{U:2,B:3,R:0,W:1,G:0} },
-      { text: 'Watching your opponent slowly run out of options',            emoji: '&#9203;',   w:{B:3,U:1,W:2,R:0,G:0} },
-      { text: 'A single dramatic moment that flips everything',              emoji: '&#127754;&#65039;', w:{R:2,B:1,U:2,G:1,W:0} },
-      { text: 'Outlasting everyone through sheer resilience',                emoji: '&#127807;', w:{W:3,G:3,U:0,B:0,R:0} },
-    ]
-  },
-  // Q7: Possessions — rebalanced, White boosted
-  {
-    q: 'You\u2019d rather have…',
-    emoji: '&#128246;',
-    options: [
-      { text: 'One incredible, irreplaceable thing',        emoji: '&#128142;', w:{B:2,U:1,W:1,R:2,G:0} },
-      { text: 'A lot of smaller things that add up',        emoji: '&#128202;', w:{W:3,G:2,R:1,U:0,B:0} },
-      { text: 'Lots of choices and flexibility',            emoji: '&#128256;', w:{U:2,G:2,W:1,B:1,R:0} },
-      { text: 'Something that keeps growing over time',     emoji: '&#127807;', w:{G:3,W:2,U:1,B:0,R:0} },
-    ]
-  },
-  // Q8: Pacing — expanded to 4 options
-  {
-    q: 'Your ideal movie is…',
-    emoji: '&#127916;',
-    options: [
-      { text: 'A quick action movie — fast, punchy, explosive',          emoji: '&#128165;', w:{R:3,B:1,W:1,U:0,G:0} },
-      { text: 'A smart thriller — tense, methodical, satisfying twist',  emoji: '&#9203;',   w:{U:2,B:2,W:1,R:0,G:0} },
-      { text: 'A feel-good adventure — characters you root for',         emoji: '&#127775;', w:{W:3,G:2,R:1,U:0,B:0} },
-      { text: 'A sprawling epic — massive world, earned conclusion',      emoji: '&#127756;', w:{G:2,W:2,U:2,B:1,R:0} },
-    ]
-  },
-  // Q9: Resilience — keep as-is, good spread
-  {
-    q: 'When your plan falls apart, you…',
-    emoji: '&#128165;',
-    options: [
-      { text: 'Already had a backup plan',                                   emoji: '&#128506;&#65039;', w:{U:2,W:2,B:1,R:0,G:1} },
-      { text: 'Improvise and adapt on the fly',                              emoji: '&#127928;', w:{R:3,G:2,U:0,B:0,W:1} },
-      { text: 'Accept it and try again — chaos is fun',                 emoji: '&#127922;', w:{R:2,B:2,G:1,U:0,W:1} },
-      { text: 'Try to prevent things going wrong in the first place',        emoji: '&#128737;&#65039;', w:{W:3,U:2,G:1,B:0,R:0} },
-    ]
-  },
+  { q: 'How familiar are you with card games or strategy games?', emoji: '🎮', special: 'experience', options: [
+    opt('🌱', 'Total newcomer: never played anything like this', 0, 0, { tier: 0 }),
+    opt('🎲', 'Casual: board games, mobile games, that sort of thing', 0, 0, { tier: 1 }),
+    opt('⚔️', 'Experienced: I play card games, RPGs or competitive games', 0, 0, { tier: 2 }),
+    opt('👑', 'Veteran: I already play Magic, or games just as deep', 0, 0, { tier: 3 }) ] },
+  { q: 'How many colors do you want to play?', emoji: '🎨', special: 'count', note: 'Fewer colors are easier to build and cheaper. More colors give you more options and a bigger challenge.', options: [
+    opt('✨', 'Pick for me, based on my answers', 0, 0, { count: 0 }),
+    opt('1️⃣', 'One: simple and consistent', 0, 0, { count: 1 }),
+    opt('2️⃣', 'Two: the classic mix', 0, 0, { count: 2 }),
+    opt('3️⃣', 'Three: more variety', 0, 0, { count: 3 }),
+    opt('4️⃣', 'Four: a rare challenge, with few commanders to choose from', 0, 0, { count: 4 }),
+    opt('5️⃣', 'Five: give me everything', 0, 0, { count: 5 }) ] },
+  { q: 'When you play a video game with character classes, you gravitate toward…', emoji: '🛡️', options: [
+    opt('⚔️', 'The warrior or fighter: get in there and hit hard', { R: 3, W: 2, G: 1 }, { combat: 3, gear: 1 }),
+    opt('🗡️', 'The rogue or trickster: clever, sneaky, always has an angle', { B: 3, R: 2, U: 1 }, { chaos: 3, combat: 1 }),
+    opt('🔮', 'The mage or strategist: powerful but needs setup time', { U: 2, B: 2, R: 1, W: 1 }, { spells: 3, value: 1 }),
+    opt('🛡️', 'The tank or paladin: tough, protective, hard to take down', { W: 3, G: 2, U: 1 }, { heal: 2, gear: 2 }),
+    opt('🏹', 'The ranger or druid: in harmony with nature, self-sufficient', { G: 3, W: 2, R: 1 }, { value: 2, growth: 2 }) ] },
+  { q: 'Which of these worlds sounds most appealing to you?', emoji: '🌍', options: [
+    opt('💀', 'Dark and gothic: shadows, death, power at a price', { B: 4, U: 1, R: 1 }, { grave: 2, sac: 2 }),
+    opt('🌲', 'Wild and natural: forests, beasts, unstoppable growth', { G: 4, W: 1, R: 1 }, { giant: 2, growth: 2 }),
+    opt('⚙️', 'Mechanical and clever: gadgets, inventions, intellect', { U: 2, R: 2, W: 1, B: 1 }, { gear: 3, spells: 1 }),
+    opt('☀️', 'Noble and protective: honor, light, defending others', { W: 4, G: 1, U: 1 }, { heal: 2, swarm: 2 }),
+    opt('🔥', 'Chaotic and fierce: fire, impulse, living in the moment', { R: 4, B: 1, G: 1 }, { chaos: 2, combat: 2 }) ] },
+  { q: 'How would your friends describe you?', emoji: '👥', options: [
+    opt('🧠', 'The one with a plan: always three steps ahead', { U: 2, B: 2, W: 1, G: 1 }, { control: 2, value: 2 }),
+    opt('🃏', 'The wildcard: unpredictable and hard to read', { R: 3, B: 1, U: 1, G: 1 }, { chaos: 3 }),
+    opt('🤝', 'The peacemaker: reads the room and plays it smart', { W: 3, G: 2, U: 1 }, { social: 2, control: 1 }),
+    opt('💪', 'The powerhouse: people know not to mess with you', { G: 2, R: 2, B: 2 }, { giant: 2, combat: 2 }),
+    opt('😊', 'The helper: you’d rather everyone have a good time', { W: 3, G: 2, U: 1 }, { social: 3, heal: 1 }) ] },
+  { q: 'It’s game night with three friends. You’re most likely to…', emoji: '🍕', options: [
+    opt('👊', 'Attack someone early, just to get things going', { R: 3, G: 1, W: 1 }, { combat: 3 }),
+    opt('🏗️', 'Quietly build something huge in the corner', { G: 3, U: 2 }, { value: 3, growth: 1 }),
+    opt('🕊️', 'Make deals and alliances', { W: 3, B: 1, G: 1 }, { social: 3 }),
+    opt('✋', 'Stop whoever is winning', { U: 3, W: 2 }, { control: 3 }),
+    opt('😈', 'Stir up trouble and watch what happens', { B: 3, R: 2 }, { chaos: 3 }) ] },
+  { q: 'When you pick up a new game, you prefer…', emoji: '📚', options: [
+    opt('🎯', 'Something simple I can master quickly', { W: 2, R: 2, G: 1 }, { combat: 1, giant: 1 }, { cx: -1 }),
+    opt('⚖️', 'A moderate challenge with room to grow', { G: 2, W: 1, R: 1, U: 1, B: 1 }, { growth: 1, swarm: 1 }, { cx: 0 }),
+    opt('🧩', 'Deep and complex: I want lots of options to explore', { U: 2, B: 2, G: 1 }, { value: 1, grave: 1 }, { cx: 1 }),
+    opt('🏔️', 'The most difficult thing available: I love mastering hard games', { B: 3, U: 2, R: 1 }, { spells: 1, control: 1 }, { cx: 2 }) ] },
+  { q: 'What kind of victory feels the best?', emoji: '🏆', options: [
+    opt('💥', 'Crushing someone in a direct fight', { R: 3, G: 2, W: 1 }, { combat: 2, giant: 2 }),
+    opt('♟️', 'Pulling off a plan that took ages to set up', { B: 3, U: 2, W: 1 }, { grave: 2, value: 2 }),
+    opt('⏳', 'Watching your opponent slowly run out of options', { B: 3, W: 2, U: 1 }, { control: 3, sac: 1 }),
+    opt('🌊', 'A single dramatic moment that flips everything', { R: 2, U: 2, B: 1, G: 1 }, { spells: 2, chaos: 2 }),
+    opt('🌳', 'Outlasting everyone through sheer resilience', { W: 3, G: 3 }, { heal: 3, growth: 1 }) ] },
+  { q: 'Which turn sounds like the most fun?', emoji: '🎬', options: [
+    opt('🦖', 'Dropping one enormous monster', { G: 2, R: 1 }, { giant: 4 }),
+    opt('🐜', 'Filling the table with tiny helpers', { W: 2, G: 1 }, { swarm: 4 }),
+    opt('⚡', 'Casting five spells in a row', { U: 2, R: 1 }, { spells: 4 }),
+    opt('🧟', 'Bringing back something everyone thought was gone', { B: 3 }, { grave: 4 }),
+    opt('🦹', 'Taking your opponent’s best thing and using it', { U: 1, B: 1, R: 1 }, { chaos: 4 }),
+    opt('🦸', 'Making one hero unstoppable', { W: 2, R: 1 }, { gear: 3, growth: 2 }) ] },
+  { q: 'You’d rather have…', emoji: '🎁', options: [
+    opt('💎', 'One incredible, irreplaceable thing', { B: 2, R: 2, U: 1, W: 1 }, { giant: 2, gear: 2 }),
+    opt('🪙', 'A lot of smaller things that add up', { W: 3, G: 2, R: 1 }, { swarm: 3 }),
+    opt('🔀', 'Lots of choices and flexibility', { U: 2, G: 2, W: 1, B: 1 }, { value: 3 }),
+    opt('📈', 'Something that keeps growing over time', { G: 3, W: 2, U: 1 }, { growth: 4 }),
+    opt('🔥', 'Something you can burn for a bigger reward', { B: 3, R: 2 }, { sac: 4 }) ] },
+  { q: 'Pick a sidekick', emoji: '🐾', options: [
+    opt('🐉', 'A dragon', { R: 3, G: 1 }, { giant: 2 }, { tribe: ['Dragon'] }),
+    opt('🧝', 'A crew of scrappy elves and goblins', { G: 2, R: 2 }, { swarm: 2 }, { tribe: ['Elf', 'Goblin'] }),
+    opt('🧛', 'A vampire or a loyal zombie horde', { B: 4 }, { grave: 1, sac: 1 }, { tribe: ['Zombie', 'Vampire'] }),
+    opt('🧙', 'A wizard with a strange spellbook', { U: 4 }, { spells: 2 }, { tribe: ['Wizard'] }),
+    opt('👼', 'An angel or a knight', { W: 4 }, { heal: 1, combat: 1 }, { tribe: ['Angel', 'Knight'] }),
+    opt('🤖', 'A robot I built myself', { U: 2, R: 1, W: 1 }, { gear: 3 }, { tribe: ['Construct', 'Robot', 'Artificer'] }),
+    opt('🐈', 'A cat, dog or other good animal', { G: 2, W: 2 }, { growth: 1 }, { tribe: ['Cat', 'Dog', 'Wolf', 'Bear', 'Otter', 'Squirrel', 'Rabbit', 'Fox', 'Bird'] }) ] },
+  { q: 'Your ideal movie is…', emoji: '🎥', options: [
+    opt('💣', 'A quick action movie: fast, punchy, explosive', { R: 3, B: 1, W: 1 }, { combat: 2, spells: 1 }),
+    opt('🕵️', 'A smart thriller: tense, methodical, satisfying twist', { U: 2, B: 2, W: 1 }, { control: 2, chaos: 1 }),
+    opt('🌟', 'A feel-good adventure: characters you root for', { W: 3, G: 2, R: 1 }, { social: 1, swarm: 2 }),
+    opt('🌌', 'A sprawling epic: massive world, earned conclusion', { G: 2, W: 2, U: 2, B: 1 }, { value: 2, giant: 1 }),
+    opt('🧟', 'A horror movie: the darker the better', { B: 4, R: 1 }, { grave: 2, sac: 2 }) ] },
+  { q: 'When your plan falls apart, you…', emoji: '🌪️', options: [
+    opt('🗺️', 'Already had a backup plan', { U: 2, W: 2, B: 1, G: 1 }, { value: 2, grave: 1 }),
+    opt('🎸', 'Improvise and adapt on the fly', { R: 3, G: 2, W: 1 }, { spells: 1, combat: 1 }),
+    opt('🎲', 'Accept it and try again: chaos is fun', { R: 2, B: 2, G: 1, W: 1 }, { chaos: 2, sac: 2 }),
+    opt('🔒', 'Try to prevent things going wrong in the first place', { W: 3, U: 2, G: 1 }, { control: 3 }) ] },
 ];
+
 
 // =============================================================================
 // COLOR IDENTITY DATA// =============================================================================
@@ -3768,6 +3750,13 @@ const COLOR_IDENTITIES = {
   'BRG':   { name:'The Savage Reaper',   guild:'Jund Shard',           desc:'Predatory and overwhelming. You sacrifice, destroy, and devour everything in your path, turning death and destruction into your greatest resource.',     colors:['B','R','G'] },
   'WRG':   { name:'The Primal Champion', guild:'Naya Shard',           desc:'Mighty, righteous, and unstoppable. You lead an army of enormous creatures backed by the power of nature and the light of justice.',                    colors:['R','G','W'] },
   'WUG':   { name:'The Noble Protector', guild:'Bant Shard',           desc:'Honorable, wise, and resilient. You combine nature\u2019s strength, protective magic, and sharp intellect to build an unassailable board presence.',    colors:['G','W','U'] },
+  // Four and five colors
+  'WUBR':  { name:'The Mastermind of Machines', guild:'Yore-Tiller', desc:'Everything but green. You trade raw size for invention, schemes and speed, and you always have an answer ready.', colors:['W','U','B','R'] },
+  'UBRG':  { name:'The Beautiful Disaster', guild:'Glint-Eye', desc:'Everything but white. You ignore the rules, embrace the mess, and turn chaos into an advantage nobody else could survive.', colors:['U','B','R','G'] },
+  'WBRG':  { name:'The War Chief', guild:'Dune-Brood', desc:'Everything but blue. You skip the tricks and win the honest way: on the battlefield, with everything you have.', colors:['W','B','R','G'] },
+  'WURG':  { name:'The Great Unifier', guild:'Ink-Treader', desc:'Everything but black. You bring people and ideas together, and you win without paying for power in blood.', colors:['W','U','R','G'] },
+  'WUBG':  { name:'The Patient Collector', guild:'Witch-Maw', desc:'Everything but red. You never rush. Every resource gets used twice, and the long game is always yours.', colors:['W','U','B','G'] },
+  'WUBRG': { name:'The Planeswalker', guild:'All five colors', desc:'Why choose? You want every tool in the box and the challenge of making them all work together.', colors:['W','U','B','R','G'] },
   // Wedges (three-color)
   'WBR':   { name:'The Warlord',         guild:'Mardu Horde',          desc:'Aggressive and relentless. You lead from the front, combining speed, sacrifice, and raw aggression into a combat-focused juggernaut.',                  colors:['W','B','R'] },
   'URG':   { name:'The Wild Shaman',     guild:'Temur Frontier',       desc:'Chaotic and awe-inspiring. You combine primal fury with arcane power, casting enormous spells and unleashing creatures that shake the game.',           colors:['U','R','G'] },
@@ -3775,402 +3764,6 @@ const COLOR_IDENTITIES = {
   'WUR':   { name:'The Enlightened',     guild:'Jeskai Way',           desc:'Swift, clever, and disciplined. You combine spell mastery with combat precision, outwitting opponents through blinding speed and calculated strikes.',   colors:['W','U','R'] },
   'UBG':   { name:'The Shadow Weaver',   guild:'Sultai Brood',         desc:'Manipulative and inevitable. You fill your graveyard, steal from opponents, and generate value others can\u2019t match until victory is unavoidable.',  colors:['U','B','G'] },
 };
-
-// Beginner-friendly commander recommendations per color identity.
-// complexity: 1=simplest, 2=moderate, 3=more complex
-const COMMANDERS = {
-  // complexity: 1=beginner, 2=intermediate, 3=advanced
-  'W': [
-    { name:'Linden, the Steadfast Queen', complexity:1, why:'Straightforward life gain rewarding white creatures. Simple, consistent, immediately powerful.', edhrec:'https://edhrec.com/commanders/linden-the-steadfast-queen' },
-    { name:'Odric, Lunarch Marshal',      complexity:1, why:'Shares keywords across your whole team. Great for learning combat abilities in Magic.', edhrec:'https://edhrec.com/commanders/odric-lunarch-marshal' },
-    { name:'Sram, Senior Edificer',       complexity:1, why:'Draws a card whenever you cast equipment or auras. Perfect intro to Voltron strategies.', edhrec:'https://edhrec.com/commanders/sram-senior-edificer' },
-  ],
-  'U': [
-    { name:'Talrand, Sky Summoner',       complexity:1, why:'Every instant or sorcery creates a flying token. Natural introduction to spell-based play.', edhrec:'https://edhrec.com/commanders/talrand-sky-summoner' },
-    { name:'Teferi, Temporal Archmage',   complexity:2, why:'Untaps your permanents and digs for the right card each turn. Perfect for players who love control and planning ahead.', edhrec:'https://edhrec.com/commanders/teferi-temporal-archmage' },
-    { name:'Jalira, Master Polymorphist', complexity:2, why:'Sacrifices tokens to cheat big creatures into play. Fun, unpredictable, and rewarding.', edhrec:'https://edhrec.com/commanders/jalira-master-polymorphist' },
-  ],
-  'B': [
-    { name:'Ayara, First of Locthwain',   complexity:1, why:'Drains life whenever a black creature enters. Simple, effective, teaches sacrifice naturally.', edhrec:'https://edhrec.com/commanders/ayara-first-of-locthwain' },
-    { name:'Drana, Liberator of Malakir', complexity:1, why:'Puts counters on your attacking creatures. Simple and aggressive — great first commander.', edhrec:'https://edhrec.com/commanders/drana-liberator-of-malakir' },
-    { name:'K\u2019rrik, Son of Yawgmoth',complexity:2, why:'Pays life instead of black mana. Teaches black\u2019s philosophy: sacrifice resources for power.', edhrec:'https://edhrec.com/commanders/krrik-son-of-yawgmoth' },
-  ],
-  'R': [
-    { name:'Purphoros, God of the Forge', complexity:1, why:'Deals damage every time a creature enters. Dead simple and extremely effective.', edhrec:'https://edhrec.com/commanders/purphoros-god-of-the-forge' },
-    { name:'Neheb, the Eternal',          complexity:1, why:'Generates huge mana after combat. Perfect for big explosive red turns.', edhrec:'https://edhrec.com/commanders/neheb-the-eternal' },
-    { name:'Krenko, Mob Boss',            complexity:1, why:'Doubles your goblin count every turn. Fast, aggressive, and incredibly satisfying.', edhrec:'https://edhrec.com/commanders/krenko-mob-boss' },
-  ],
-  'G': [
-    { name:'Azusa, Lost but Seeking',     complexity:1, why:'Play extra lands every turn. Natural starting point for ramp strategies.', edhrec:'https://edhrec.com/commanders/azusa-lost-but-seeking' },
-    { name:'Omnath, Locus of Mana',       complexity:1, why:'Gets bigger the more mana you have. Simple and teaches green\u2019s core identity.', edhrec:'https://edhrec.com/commanders/omnath-locus-of-mana' },
-    { name:'Selvala, Heart of the Wilds', complexity:2, why:'Generates mana and draws cards from big creatures. Explosive and deeply rewarding.', edhrec:'https://edhrec.com/commanders/selvala-heart-of-the-wilds' },
-  ],
-  'WU': [
-    { name:'Raff Capashen, Ship\'s Mage', complexity:1, why:'Cast historic spells at instant speed. Great intro to tempo and card advantage.', edhrec:'https://edhrec.com/commanders/raff-capashen-ships-mage' },
-    { name:'Isperia, Supreme Judge',      complexity:1, why:'Draws cards when opponents attack. Natural fit for Azorius\u2019 defensive playstyle.', edhrec:'https://edhrec.com/commanders/isperia-supreme-judge' },
-    { name:'Brago, King Eternal',         complexity:2, why:'Blinks your permanents when it deals combat damage. Satisfying intro to flicker strategies.', edhrec:'https://edhrec.com/commanders/brago-king-eternal' },
-  ],
-  'WB': [
-    { name:'Teysa Karlov',                complexity:1, why:'Doubles death triggers and creates tokens. Perfect for learning aristocrats strategies.', edhrec:'https://edhrec.com/commanders/teysa-karlov' },
-    { name:'Kambal, Consul of Allocation',complexity:1, why:'Drains opponents whenever they cast noncreature spells. Passive and powerful.', edhrec:'https://edhrec.com/commanders/kambal-consul-of-allocation' },
-    { name:'Ayli, Eternal Pilgrim',       complexity:2, why:'Sacrifices creatures to gain life and exile permanents. Teaches the value of sacrifice.', edhrec:'https://edhrec.com/commanders/ayli-eternal-pilgrim' },
-  ],
-  'WR': [
-    { name:'Iroas, God of Victory',       complexity:1, why:'Your attacking creatures are virtually unstoppable. Perfect for aggressive strategies.', edhrec:'https://edhrec.com/commanders/iroas-god-of-victory' },
-    { name:'Winota, Joiner of Forces',    complexity:1, why:'Cheats non-humans into play when humans attack. Explosive and exciting.', edhrec:'https://edhrec.com/commanders/winota-joiner-of-forces' },
-    { name:'Aurelia, the Warleader',      complexity:2, why:'Grants an extra combat step. Teaches how to maximize aggressive turns.', edhrec:'https://edhrec.com/commanders/aurelia-the-warleader' },
-  ],
-  'WG': [
-    { name:'Rhys the Redeemed',           complexity:1, why:'Creates tokens and doubles them. The quintessential token strategy — scalable and satisfying.', edhrec:'https://edhrec.com/commanders/rhys-the-redeemed' },
-    { name:'Emmara, Soul of the Accord',  complexity:1, why:'Creates tokens whenever she taps. Easy to understand and pairs naturally with tap effects.', edhrec:'https://edhrec.com/commanders/emmara-soul-of-the-accord' },
-    { name:'Selvala, Explorer Returned',  complexity:2, why:'Draws cards and generates mana for everyone. Great intro to political Commander play.', edhrec:'https://edhrec.com/commanders/selvala-explorer-returned' },
-  ],
-  'UB': [
-    { name:'Phenax, God of Deception',    complexity:1, why:'Mills opponents using your creatures\u2019 toughness. Unique win condition, easy to build around.', edhrec:'https://edhrec.com/commanders/phenax-god-of-deception' },
-    { name:'Wilhelt, the Rotcleaver',     complexity:1, why:'Creates zombie tokens whenever creatures die. Fantastic intro to sacrifice and recursion.', edhrec:'https://edhrec.com/commanders/wilhelt-the-rotcleaver' },
-    { name:'Lazav, the Multifarious',     complexity:2, why:'Copies creatures from graveyards. Great intro to graveyard and shapeshifter strategies.', edhrec:'https://edhrec.com/commanders/lazav-the-multifarious' },
-  ],
-  'UR': [
-    { name:'Mizzix of the Izmagnus',      complexity:1, why:'Makes instants and sorceries cheaper as you cast more. Natural intro to spellslinger.', edhrec:'https://edhrec.com/commanders/mizzix-of-the-izmagnus' },
-    { name:'Adeliz, the Cinder Wind',     complexity:1, why:'Pumps Wizards whenever you cast an instant or sorcery. Simple, aggressive, satisfying.', edhrec:'https://edhrec.com/commanders/adeliz-the-cinder-wind' },
-    { name:'Niv-Mizzet, Parun',           complexity:2, why:'Draws cards and deals damage simultaneously. Teaches card draw and spell synergy.', edhrec:'https://edhrec.com/commanders/niv-mizzet-parun' },
-  ],
-  'UG': [
-    { name:'Aesi, Tyrant of Gyre Strait', complexity:1, why:'Draws a card whenever a land enters. Easy ramp-and-draw that\u2019s hard to mess up.', edhrec:'https://edhrec.com/commanders/aesi-tyrant-of-gyre-strait' },
-    { name:'Volo, Guide to Monsters',     complexity:1, why:'Copies creatures when you play kinds you don\u2019t already have. Rewards filling the table with different monsters.', edhrec:'https://edhrec.com/commanders/volo-guide-to-monsters' },
-    { name:'Momir Vig, Simic Visionary',  complexity:2, why:'Tutors for creatures when you cast green or blue creatures. Powerful toolbox commander.', edhrec:'https://edhrec.com/commanders/momir-vig-simic-visionary' },
-  ],
-  'BR': [
-    { name:'Rakdos, Lord of Riots',       complexity:1, why:'Makes big creatures free to cast. Spectacularly explosive for high-impact turns.', edhrec:'https://edhrec.com/commanders/rakdos-lord-of-riots' },
-    { name:'Judith, the Scourge Diva',    complexity:1, why:'Pumps creatures and deals damage when they die. Easy to understand, rewards aggression.', edhrec:'https://edhrec.com/commanders/judith-the-scourge-diva' },
-    { name:'Lyzolda, the Blood Witch',    complexity:2, why:'Sacrifices creatures for cards or damage. Clean intro to Rakdos sacrifice themes.', edhrec:'https://edhrec.com/commanders/lyzolda-the-blood-witch' },
-  ],
-  'BG': [
-    { name:'Meren of Clan Nel Toth',      complexity:1, why:'Brings creatures back from the graveyard. Best intro to recursion — forgiving and powerful.', edhrec:'https://edhrec.com/commanders/meren-of-clan-nel-toth' },
-    { name:'Jarad, Golgari Lich Lord',    complexity:1, why:'Sacrifices creatures to deal damage to everyone. Simple and teaches sacrifice naturally.', edhrec:'https://edhrec.com/commanders/jarad-golgari-lich-lord' },
-    { name:'Savra, Queen of the Golgari', complexity:2, why:'Triggers on sacrifice to drain and reanimate. Great for learning graveyard synergies.', edhrec:'https://edhrec.com/commanders/savra-queen-of-the-golgari' },
-  ],
-  'RG': [
-    { name:'Xenagos, God of Revels',      complexity:1, why:'Doubles your biggest creature\u2019s power when it attacks. Straightforward and explosive.', edhrec:'https://edhrec.com/commanders/xenagos-god-of-revels' },
-    { name:'Ruric Thar, the Unbowed',     complexity:1, why:'Punishes opponents for noncreature spells. Perfect for big-creature strategies.', edhrec:'https://edhrec.com/commanders/ruric-thar-the-unbowed' },
-    { name:'Atarka, World Render',        complexity:1, why:'Gives your dragons double strike. Simple, powerful, and thrilling to play.', edhrec:'https://edhrec.com/commanders/atarka-world-render' },
-  ],
-  // Shards (three-color) — available for experienced/veteran players
-  'WUB': [
-    { name:'Oloro, Ageless Ascetic',      complexity:2, why:'Gains life every turn even from the command zone. Great intro to Esper\u2019s slow, controlling style.', edhrec:'https://edhrec.com/commanders/oloro-ageless-ascetic' },
-    { name:'Sen Triplets',                complexity:3, why:'Takes control of opponents\u2019 hands and plays their cards. Ultimate control fantasy.', edhrec:'https://edhrec.com/commanders/sen-triplets' },
-    { name:'Zur the Enchanter',           complexity:3, why:'Tutors for enchantments when it attacks. Highly efficient and deeply customizable.', edhrec:'https://edhrec.com/commanders/zur-the-enchanter' },
-  ],
-  'UBR': [
-    { name:'Nekusar, the Mindrazer',      complexity:2, why:'Deals damage whenever opponents draw cards. Turns card draw against your opponents.', edhrec:'https://edhrec.com/commanders/nekusar-the-mindrazer' },
-    { name:'Marchesa, the Black Rose',    complexity:2, why:'Returns your creatures when they die if they had +1/+1 counters. Resilient and aggressive.', edhrec:'https://edhrec.com/commanders/marchesa-the-black-rose' },
-    { name:'Jeleva, Nephalia\'s Scourge', complexity:3, why:'Exiles spells and casts them for free. Explosive and unpredictable — great for veterans.', edhrec:'https://edhrec.com/commanders/jeleva-nephalias-scourge' },
-  ],
-  'BRG': [
-    { name:'Prossh, Skyraider of Kher',   complexity:2, why:'Creates tokens when it enters and sacrifices them for power. Natural sacrifice engine.', edhrec:'https://edhrec.com/commanders/prossh-skyraider-of-kher' },
-    { name:'Korvold, Fae-Cursed King',    complexity:2, why:'Gets bigger and draws cards whenever you sacrifice a permanent. Powerful and rewarding.', edhrec:'https://edhrec.com/commanders/korvold-fae-cursed-king' },
-    { name:'Karrthus, Tyrant of Jund',    complexity:2, why:'Gives all your dragons haste and takes opponents\u2019 dragons. Great dragon tribal commander.', edhrec:'https://edhrec.com/commanders/karrthus-tyrant-of-jund' },
-  ],
-  'WRG': [
-    { name:'Mayael the Anima',            complexity:2, why:'Cheats big creatures into play from the top of your library. Exciting and powerful.', edhrec:'https://edhrec.com/commanders/mayael-the-anima' },
-    { name:'Gahiji, Honored One',         complexity:1, why:'Makes opponents\u2019 creatures fight each other. Great political multiplayer commander.', edhrec:'https://edhrec.com/commanders/gahiji-honored-one' },
-    { name:'Zacama, Primal Calamity',     complexity:2, why:'An enormous creature that untaps lands and has powerful activated abilities.', edhrec:'https://edhrec.com/commanders/zacama-primal-calamity' },
-  ],
-  'WUG': [
-    { name:'Rafiq of the Many',           complexity:2, why:'Gives one of your creatures double strike and an extra combat trigger. Classic Voltron.', edhrec:'https://edhrec.com/commanders/rafiq-of-the-many' },
-    { name:'Arcades, the Strategist',     complexity:1, why:'Makes walls attack using toughness. Unique, surprising, and fun for new players.', edhrec:'https://edhrec.com/commanders/arcades-the-strategist' },
-    { name:'Jenara, Asura of War',        complexity:2, why:'Grows by adding counters. Straightforward Voltron with a satisfying power curve.', edhrec:'https://edhrec.com/commanders/jenara-asura-of-war' },
-  ],
-  'WBR': [
-    { name:'Edgar Markov',                complexity:2, why:'Creates vampire tokens whenever you cast a vampire. Classic aggressive tribal commander.', edhrec:'https://edhrec.com/commanders/edgar-markov' },
-    { name:'Alesha, Who Smiles at Death', complexity:2, why:'Returns small creatures from the graveyard when it attacks. Great intro to recursion.', edhrec:'https://edhrec.com/commanders/alesha-who-smiles-at-death' },
-    { name:'Kaalia of the Vast',          complexity:3, why:'Cheats angels, demons, and dragons into play when it attacks. High-risk, high-reward.', edhrec:'https://edhrec.com/commanders/kaalia-of-the-vast' },
-  ],
-  'URG': [
-    { name:'Animar, Soul of Elements',    complexity:2, why:'Gets bigger and makes creatures cheaper as you cast them. Snowballs incredibly fast.', edhrec:'https://edhrec.com/commanders/animar-soul-of-elements' },
-    { name:'Riku of Two Reflections',     complexity:3, why:'Copies spells and creature tokens. Deep and rewarding for players who love value.', edhrec:'https://edhrec.com/commanders/riku-of-two-reflections' },
-    { name:'Surrak Dragonclaw',           complexity:2, why:'Makes your creatures uncounterable and gives them trample. Straightforward and powerful.', edhrec:'https://edhrec.com/commanders/surrak-dragonclaw' },
-  ],
-  'WBG': [
-    { name:'Ghave, Guru of Spores',       complexity:2, why:'Creates and sacrifices tokens while spreading counters. Deep synergies, endlessly fun.', edhrec:'https://edhrec.com/commanders/ghave-guru-of-spores' },
-    { name:'Karador, Ghost Chieftain',    complexity:2, why:'Lets you cast creatures from your graveyard. Great for learning graveyard recursion.', edhrec:'https://edhrec.com/commanders/karador-ghost-chieftain' },
-    { name:'Anafenza, the Foremost',      complexity:2, why:'Puts counters on your team and exiles opponents\u2019 graveyards. Aggressive and disruptive.', edhrec:'https://edhrec.com/commanders/anafenza-the-foremost' },
-  ],
-  'WUR': [
-    { name:'Narset, Enlightened Master',  complexity:3, why:'Casts four cards for free when it attacks. Incredibly powerful and deeply satisfying.', edhrec:'https://edhrec.com/commanders/narset-enlightened-master' },
-    { name:'Shu Yun, the Silent Tempest', complexity:2, why:'Grants double strike and prowess triggers. Perfect for spell-heavy aggressive decks.', edhrec:'https://edhrec.com/commanders/shu-yun-the-silent-tempest' },
-    { name:'Zedruu the Greathearted',     complexity:3, why:'Gives opponents your permanents for card draw and life. Unique political playstyle.', edhrec:'https://edhrec.com/commanders/zedruu-the-greathearted' },
-  ],
-  'UBG': [
-    { name:'Muldrotha, the Gravetide',    complexity:2, why:'Lets you cast permanents from your graveyard every turn. Enormous value engine.', edhrec:'https://edhrec.com/commanders/muldrotha-the-gravetide' },
-    { name:'Sidisi, Brood Tyrant',        complexity:2, why:'Creates zombie tokens when you mill yourself. Self-mill and zombies in one package.', edhrec:'https://edhrec.com/commanders/sidisi-brood-tyrant' },
-    { name:'The Mimeoplasm',              complexity:3, why:'Enters as a copy of any creature with counters from another. Deep graveyard synergy.', edhrec:'https://edhrec.com/commanders/the-mimeoplasm' },
-  ],
-};
-
-// =============================================================================
-// QUIZ STATE + ENGINE// =============================================================================
-// QUIZ STATE + ENGINE
-// =============================================================================
-var quizAnswers = [];
-var quizCurrent = 0;
-var complexityTier = 1; // 0=newcomer,1=casual,2=experienced,3=veteran
-
-function startQuiz() {
-  quizAnswers = new Array(QUESTIONS.length).fill(null);
-  quizCurrent = 0;
-  complexityTier = 1;
-  renderQuestion();
-}
-
-function renderQuestion() {
-  var q = QUESTIONS[quizCurrent];
-  var total = QUESTIONS.length;
-
-  document.getElementById('quiz-q-num').textContent = 'Question ' + (quizCurrent+1) + ' of ' + total;
-  document.getElementById('quiz-question').innerHTML = q.emoji + ' ' + q.q;
-  document.getElementById('quiz-progress').style.width = ((quizCurrent / total) * 100) + '%';
-
-  var optContainer = document.getElementById('quiz-options');
-  optContainer.innerHTML = '';
-  q.options.forEach(function(opt, i) {
-    var btn = document.createElement('button'); btn.type = 'button';
-    btn.className = 'quiz-option' + (quizAnswers[quizCurrent] === i ? ' selected' : '');
-    btn.innerHTML = '<span class="quiz-option-emoji">' + opt.emoji + '</span><span>' + opt.text + '</span>';
-    btn.addEventListener('click', function() {
-      quizAnswers[quizCurrent] = i;
-      // If experience question, capture tier
-      if (q.special === 'experience') complexityTier = opt.tier;
-      optContainer.querySelectorAll('.quiz-option').forEach(function(b) { b.classList.remove('selected'); });
-      btn.classList.add('selected');
-      document.getElementById('quiz-next').disabled = false;
-    });
-    optContainer.appendChild(btn);
-  });
-
-  document.getElementById('quiz-next').disabled = (quizAnswers[quizCurrent] === null);
-  document.getElementById('quiz-prev').style.visibility = (quizCurrent === 0) ? 'hidden' : 'visible';
-
-  var nextBtn = document.getElementById('quiz-next');
-  nextBtn.textContent = (quizCurrent === total - 1) ? 'See My Result →' : 'Next →';
-}
-
-document.getElementById('quiz-next').addEventListener('click', function() {
-  if (quizAnswers[quizCurrent] === null) return;
-  if (quizCurrent < QUESTIONS.length - 1) {
-    quizCurrent++;
-    renderQuestion();
-  } else {
-    computeAndShowResult();
-  }
-});
-
-document.getElementById('quiz-prev').addEventListener('click', function() {
-  if (quizCurrent > 0) { quizCurrent--; renderQuestion(); }
-});
-
-// =============================================================================
-// SCORING + RESULT
-// =============================================================================
-// Score each color against what random answers would give it, so no color has a head start.
-const COLOR_BASELINE = (function () {
-  const out = {};
-  'WUBRG'.split('').forEach(c => { let mean = 0, vari = 0; QUESTIONS.forEach(q => { if (q.special) return; const w = q.options.map(o => o.w[c] || 0), m = w.reduce((a, b) => a + b, 0) / w.length; mean += m; vari += w.reduce((a, b) => a + (b - m) * (b - m), 0) / w.length; }); out[c] = { mean, sd: Math.sqrt(vari) }; });
-  return out;
-})();
-function scoreQuiz(answers) {
-  const raw = { W: 0, U: 0, B: 0, R: 0, G: 0 };
-  QUESTIONS.forEach((q, i) => { if (q.special || answers[i] === null) return; const w = q.options[answers[i]].w; for (const c in w) raw[c] += w[c]; });
-  const z = {}; for (const c in raw) z[c] = (raw[c] - COLOR_BASELINE[c].mean) / COLOR_BASELINE[c].sd;
-  return z;
-}
-function identityFor(z, tier) {
-  const s = Object.entries(z).sort((a, b) => b[1] - a[1]), wubrg = a => a.sort((x, y) => 'WUBRG'.indexOf(x) - 'WUBRG'.indexOf(y)).join('');
-  let n = 1;
-  if (tier === 1) n = s[0][1] - s[1][1] < .9 ? 2 : 1;
-  if (tier >= 2) n = s[1][1] - s[2][1] < (tier === 2 ? .35 : .55) && s[2][1] > 0 ? 3 : 2;
-  return wubrg(s.slice(0, n).map(x => x[0]));
-}
-
-function computeAndShowResult() {
-  var scores = scoreQuiz(quizAnswers), identity = identityFor(scores, complexityTier);
-
-  var identityData = COLOR_IDENTITIES[identity];
-
-  // Commander lookup — strict: only return commanders for the exact identity.
-  // Never fall through to a different color identity's commanders.
-  function getCmdrsForIdentity(id) {
-    if (COMMANDERS[id]) return COMMANDERS[id];
-    // If 2-color key not found, fall back to PRIMARY color only
-    // (never show multi-color commanders for a mono result or vice versa)
-    if (id.length > 1) return COMMANDERS[id[0]] || [];
-    return [];
-  }
-  var commanders = getCmdrsForIdentity(identity).filter(function(c) {
-    if (complexityTier === 0) return c.complexity <= 1;
-    if (complexityTier === 1) return c.complexity <= 2;
-    return true;
-  });
-
-  showResult(identity, identityData, commanders, scores);
-}
-
-const PIP_COLORS = { W:'#f9e8a0', U:'#6ab0f5', B:'#c084fc', R:'#f87171', G:'#4ade80' };
-const PIP_BG     = { W:'rgba(249,232,160,0.15)', U:'rgba(106,176,245,0.15)', B:'rgba(192,132,252,0.15)', R:'rgba(248,113,113,0.15)', G:'rgba(74,222,128,0.15)' };
-
-function showResult(identity, data, commanders, scores) {
-  showView('result-view');
-
-  var content = document.getElementById('result-content');
-  content.innerHTML = '';
-
-  // Pips reveal
-  var revealDiv = document.createElement('div');
-  revealDiv.className = 'result-reveal';
-
-  var pipsDiv = document.createElement('div');
-  pipsDiv.className = 'result-pips';
-  data.colors.forEach(function(c) {
-    var pip = document.createElement('div');
-    pip.className = 'result-pip';
-    pip.style.background = PIP_BG[c];
-    pip.style.border = '2px solid ' + PIP_COLORS[c];
-    pip.style.color = PIP_COLORS[c];
-    pip.textContent = c;
-    pipsDiv.appendChild(pip);
-  });
-  revealDiv.appendChild(pipsDiv);
-
-  var nameDiv = document.createElement('div');
-  nameDiv.className = 'result-identity-name';
-  nameDiv.textContent = 'You are ' + data.name;
-  revealDiv.appendChild(nameDiv);
-
-  var guildDiv = document.createElement('div');
-  guildDiv.style.cssText = 'font-family:Fredoka One,cursive;font-size:14px;color:var(--text-dim);margin-bottom:14px;letter-spacing:2px;text-transform:uppercase;';
-  guildDiv.textContent = data.guild;
-  revealDiv.appendChild(guildDiv);
-
-  var descDiv = document.createElement('div');
-  descDiv.className = 'result-identity-desc';
-  descDiv.textContent = data.desc;
-  revealDiv.appendChild(descDiv);
-
-  content.appendChild(revealDiv);
-
-  // Why box
-  var whyBox = document.createElement('div');
-  whyBox.className = 'result-why-box';
-  whyBox.innerHTML = '<strong style="font-family:Fredoka One,cursive;color:var(--foam);display:block;margin-bottom:8px;">🎯 Why this fits you</strong>'
-    + 'Based on your answers, you value '
-    + getPersonalityBlurb(identity, scores)
-    + ' In Commander, this translates directly into how ' + data.guild + ' players approach the game.';
-  content.appendChild(whyBox);
-
-  // How each color scored
-  var bars = document.createElement('div'); bars.className = 'q-scores';
-  var vals = Object.values(scores), lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals);
-  Object.entries(scores).sort(function(a, b) { return b[1] - a[1]; }).forEach(function(p) {
-    bars.innerHTML += '<div><span>' + ({ W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' })[p[0]] + '</span><i style="background:' + PIP_COLORS[p[0]] + ';width:' + Math.round(8 + 92 * (p[1] - lo) / ((hi - lo) || 1)) + '%"></i></div>';
-  });
-  content.appendChild(bars);
-
-  // Commander suggestions
-  if (commanders.length > 0) {
-    var cmdrTitle = document.createElement('div');
-    cmdrTitle.className = 'result-section-title';
-    cmdrTitle.textContent = '👑 Commanders to Start With';
-    content.appendChild(cmdrTitle);
-
-    var cmdrGrid = document.createElement('div');
-    cmdrGrid.className = 'result-commanders';
-
-    // Build cards first with shimmer placeholders, then fetch all images in parallel
-    var imgWrapRefs = [];
-    commanders.forEach(function(cmdr) {
-      var card = document.createElement('div');
-      card.className = 'result-cmdr-card';
-
-      // Shimmer placeholder wraps the img — animates while loading
-      var wrap = document.createElement('div');
-      wrap.className = 'result-cmdr-img-wrap';
-      var img = document.createElement('img');
-      img.alt = cmdr.name;
-      wrap.appendChild(img);
-      imgWrapRefs.push({ wrap: wrap, img: img, name: cmdr.name });
-
-      var body = document.createElement('div');
-      body.className = 'result-cmdr-body';
-      body.innerHTML = '<div class="result-cmdr-name">' + escapeHtml(cmdr.name) + '</div>'
-        + '<div class="result-cmdr-why">' + escapeHtml(cmdr.why) + '</div>'
-        + '<a href="' + cmdr.edhrec + '" target="_blank" rel="noopener" class="result-cmdr-link">View on EDHREC ↗</a>';
-      body.appendChild(button('Build this deck', 'btn-sm go', function() { startBuilderByName(cmdr.name); }));
-
-      card.appendChild(wrap);
-      card.appendChild(body);
-      cmdrGrid.appendChild(card);
-    });
-    content.appendChild(cmdrGrid);
-
-    // One request for every image
-    sfFetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifiers: imgWrapRefs.map(function(r) { return { name: r.name.replace(/\u2019/g, "'") }; }) }) })
-      .then(function(r) { return r.json(); })
-      .then(function(res) {
-        imgWrapRefs.forEach(function(ref) {
-          var c = (res.data || []).find(function(x) { return keyOf(x.name) === keyOf(ref.name); }), url = c && getCardImageUrl(c, 'normal');
-          if (!url) return;
-          ref.img.onload = function() { ref.img.classList.add('loaded'); ref.wrap.classList.add('loaded'); };
-          ref.img.src = url;
-        });
-      }).catch(function() { imgWrapRefs.forEach(function(ref) { ref.wrap.style.animation = 'none'; }); });
-  }
-
-  // Beyond the short list: what people play most in these colors
-  var more = document.createElement('div'); more.style.cssText = 'text-align:center;margin-bottom:32px';
-  var moreBtn = button('Show more commanders in these colors', 'btn-sm', async function() {
-    moreBtn.disabled = true; moreBtn.textContent = 'Loading';
-    try {
-      var have = commanders.map(function(c) { return keyOf(c.name); }), cards = (await sfQuery(SEARCH_OK + 'id=' + identity)).filter(function(c) { return have.indexOf(keyOf(c.name)) < 0; });
-      more.innerHTML = '<p class="dim">The most-played ' + data.guild + ' commanders. Pick one to build it.</p>'; more.appendChild(cardPicker(cards.slice(0, 12), startBuilder));
-    } catch (e) { moreBtn.disabled = false; moreBtn.textContent = 'Could not load. Try again'; }
-  });
-  more.appendChild(moreBtn); content.appendChild(more);
-
-  // Action buttons
-  var actions = document.createElement('div');
-  actions.className = 'result-actions';
-  var retakeBtn = document.createElement('button');
-  retakeBtn.className = 'result-btn-retake';
-  retakeBtn.textContent = '🔄 Retake the Quiz';
-  retakeBtn.addEventListener('click', function() { startQuiz(); showView('quiz-view'); });
-  var analyzerBtn = document.createElement('button');
-  analyzerBtn.className = 'result-btn-analyzer';
-  analyzerBtn.textContent = '🔨 Pick a different commander';
-  analyzerBtn.addEventListener('click', function() { B.colors = identity.split(''); startBuilder(null); });
-  actions.appendChild(retakeBtn);
-  actions.appendChild(analyzerBtn);
-  content.appendChild(actions);
-
-  // Animate pips in with stagger
-  setTimeout(function() {
-    var pips = pipsDiv.querySelectorAll('.result-pip');
-    pips.forEach(function(pip, i) {
-      setTimeout(function() { pip.classList.add('show'); }, i * 250);
-    });
-  }, 100);
-}
-
-function getPersonalityBlurb(identity, scores) {
-  var top = Object.entries(scores).sort(function(a,b){return b[1]-a[1];})[0][0];
-  var blurbs = {
-    W: 'structure, teamwork, and protecting what matters. ',
-    U: 'strategy, information, and having a plan for everything. ',
-    B: 'power, efficiency, and doing whatever it takes to win. ',
-    R: 'speed, intensity, and living in the moment. ',
-    G: 'raw power, natural growth, and overwhelming force. ',
-  };
-  return blurbs[top] || 'a unique blend of strategies. ';
-}
 
 // =============================================================================
 // 7. DECK ENGINE: card data, roles, budget solver, upgrade planner
@@ -4707,11 +4300,6 @@ function startBuilder(card) {
   showView('builder-view'); renderBuilder(); $id('b-deck').innerHTML = '';
   if (card) loadThemes();
 }
-async function startBuilderByName(name) {
-  startBuilder(null); $id('b-setup').innerHTML = '<p>' + busy('Loading ' + name) + '</p>'; const run = B.run;
-  try { const r = await sfFetch('https://api.scryfall.com/cards/named?exact=' + encodeURIComponent(name)); if (!r.ok) throw 0; const c = tidyCard(await r.json()); if (run === B.run) startBuilder(c); }
-  catch (e) { if (run === B.run) { renderBuilder(); $id('b-results').innerHTML = '<p class="note warn">Could not load ' + escapeHtml(name) + '. Check your connection, then search for it above.</p>'; } }
-}
 function renderBuilder() {
   const box = $id('b-setup'); box.innerHTML = '';
   if (!B.cmdrs.length) {
@@ -4903,6 +4491,197 @@ function savePanel(report) {
 
 document.getElementById('go-builder').addEventListener('click', () => startBuilder(null));
 document.getElementById('builder-back').addEventListener('click', () => { B.run++; showView('landing-view'); });
+
+// =============================================================================
+// 9. QUIZ: playstyles, scoring and commander matching
+// =============================================================================
+// ---------- Playstyles ----------
+// title/you describe the player. does is a commander whose own text does this. theme: EDHREC deck themes for this style.
+const STYLES = {
+  swarm:   { title: 'Swarm Leader',    you: 'filling the table until nobody can keep up', does: 'builds an army of creatures', theme: ['tokens', 'go-wide'], label: 'token armies',
+             rx: [/creature tokens?/, /creatures you control (get|have|gain)/, /for each creature you control/, /number of creatures you control/] },
+  combat:  { title: 'Front-Line Fighter', you: 'getting into the fight early and staying there', does: 'rewards attacking', theme: ['aggro', 'attack-triggers', 'extra-combats'], label: 'attacking',
+             rx: [/whenever [^.]*attacks?\b/, /combat damage to (a player|an opponent|one or more)/, /additional combat/, /attacking creatures?/] },
+  giant:   { title: 'Monster Tamer',   you: 'big, impossible-to-ignore threats', does: 'goes big', theme: ['stompy', 'big-mana'], label: 'huge creatures',
+             rx: [/power [4-7] or greater/, /greatest power/, /\bmana value [5-8] or greater/, /double [^.]*power/], test: c => parseInt(c.power, 10) >= 6 },
+  growth:  { title: 'Patient Grower',  you: 'starting small and becoming unstoppable', does: 'grows bigger over time', theme: ['plus-1-plus-1-counters', 'proliferate'], label: '+1/+1 counters',
+             rx: [/\+1\/\+1 counters?/, /proliferate/, /experience counter/] },
+  spells:  { title: 'Spell Weaver',    you: 'chaining clever plays together', does: 'rewards casting lots of spells', theme: ['spellslinger', 'spell-copy'], label: 'spell-heavy decks',
+             rx: [/instant (and|or|and\/or) sorcery/, /noncreature spell/, /copy (that|target|it|this)[^.]*spell/, /magecraft|prowess/, /(second|third) spell/] },
+  grave:   { title: 'Gravekeeper',     you: 'treating every loss as a resource', does: 'uses the graveyard as a second hand', theme: ['reanimator', 'graveyard', 'self-mill'], label: 'graveyard decks',
+             rx: [/from (your|a|any) graveyard/, /in your graveyard/, /\bmills?\b/, /return [^.]*graveyard/] },
+  sac:     { title: 'Dealmaker',       you: 'giving something up to get something better', does: 'turns sacrifices into rewards', theme: ['aristocrats', 'sacrifice'], label: 'sacrifice decks',
+             rx: [/sacrifice (a|an|another|two|three|x|any|one or more)\b/, /whenever [^.]*\bdies\b/, /whenever you sacrifice/] },
+  control: { title: 'Puppet Master',   you: 'deciding what everyone else is allowed to do', does: 'slows opponents down', theme: ['control', 'stax', 'hatebears'], label: 'control decks',
+             rx: [/counter target/, /(opponents?|players?|creatures|spells)[^.]* can't/, /cost \{?\w\}? more/, /(destroy|exile|tap) (up to \w+ )?target/, /doesn't untap|don't untap|stun counter/] },
+  value:   { title: 'Engine Builder',  you: 'quietly out-drawing and out-building the table', does: 'keeps your hand and mana flowing', theme: ['card-draw', 'lands-matter', 'ramp'], label: 'card draw and ramp',
+             rx: [/draws? (a card|two|three|that many|x|cards)/, /\bland (card|you control|enters)|landfall|additional land/, /search your library/, /\badd (\{|one|two|three|x|an amount)/] },
+  heal:    { title: 'Guardian',        you: 'outlasting everything thrown at you', does: 'gains life and outlasts opponents', theme: ['lifegain', 'pillow-fort'], label: 'lifegain',
+             rx: [/gains? (\w+ |that much )?life/, /lifelink/] },
+  gear:    { title: 'Tinkerer',        you: 'assembling the perfect set of tools', does: 'powers up with artifacts, equipment or enchantments', theme: ['equipment', 'artifacts', 'voltron', 'enchantress'], label: 'artifacts and equipment',
+             rx: [/\bequip|equipment/, /\bartifacts?\b/, /\bauras?\b|enchantments? you control|enchantment spell/, /\bvehicles?\b/] },
+  social:  { title: 'Diplomat',        you: 'winning friends first and games second', does: 'gets the whole table involved', theme: ['group-hug', 'politics', 'monarch'], label: 'table politics',
+             rx: [/each player (draws?|may|chooses|creates|gains)/, /\bgoad/, /monarch|\bvotes?\b/, /(that|target|an) (player|opponent) (may )?(draws?|gains|creates)/, /each opponent (may|draws)/] },
+  chaos:   { title: 'Troublemaker',    you: 'never letting anyone get comfortable', does: 'steals, copies or shakes things up', theme: ['theft', 'chaos', 'clones'], label: 'stealing and chaos',
+             rx: [/gain control of/, /(opponent|player)('s|s') (library|hand|graveyard)[^]*you may (cast|play)/, /\brandom\b|flip a coin|roll (a|two|x) /, /(copy|copies) of (target|another|any|a) /, /you don't own|exchange control/] },
+};
+
+// ---------- Scoring ----------
+// Compare each total with what random answers would give, so nothing has a head start.
+function zScores(field, keys, answers) {
+  const out = {};
+  keys.forEach(k => { let mean = 0, vari = 0, got = 0;
+    QUESTIONS.forEach((q, i) => { if (q.special) return; const w = q.options.map(o => o[field][k] || 0), m = w.reduce((a, b) => a + b, 0) / w.length; mean += m; vari += w.reduce((a, b) => a + (b - m) * (b - m), 0) / w.length; if (answers[i] !== null) got += w[answers[i]]; });
+    out[k] = (got - mean) / Math.sqrt(vari); });
+  return out;
+}
+const wubrg = a => a.slice().sort((x, y) => 'WUBRG'.indexOf(x) - 'WUBRG'.indexOf(y)).join('');
+function readQuiz(answers) {
+  const r = { colors: zScores('w', ['W', 'U', 'B', 'R', 'G'], answers), styles: zScores('s', Object.keys(STYLES), answers), tier: 1, count: 0, cx: 0, tribe: [] };
+  QUESTIONS.forEach((q, i) => { const o = answers[i] === null ? {} : q.options[answers[i]]; ['tier', 'count', 'cx', 'tribe'].forEach(k => { if (o[k] !== undefined) r[k] = o[k]; }); });
+  r.top = Object.entries(r.styles).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  if (!r.count) r.count = autoCount(r.colors, r.tier);
+  return r;
+}
+function autoCount(z, tier) {
+  const s = Object.values(z).sort((a, b) => b - a);
+  if (tier === 0) return 1;
+  if (tier === 1) return s[0] - s[1] < .9 ? 2 : 1;
+  return s[1] - s[2] < (tier === 2 ? .35 : .55) && s[2] > 0 ? 3 : 2;
+}
+const identityOf = (z, n) => wubrg(Object.entries(z).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]));
+
+// ---------- Matching ----------
+const EDH_COLORS = { W: 'mono-white', U: 'mono-blue', B: 'mono-black', R: 'mono-red', G: 'mono-green', WU: 'azorius', UB: 'dimir', BR: 'rakdos', RG: 'gruul', WG: 'selesnya', WB: 'orzhov', UR: 'izzet', BG: 'golgari', WR: 'boros', UG: 'simic',
+  WUB: 'esper', UBR: 'grixis', BRG: 'jund', WRG: 'naya', WUG: 'bant', WBR: 'mardu', URG: 'temur', WBG: 'abzan', WUR: 'jeskai', UBG: 'sultai', WUBR: 'yore-tiller', UBRG: 'glint-eye', WBRG: 'dune-brood', WURG: 'ink-treader', WUBG: 'witch-maw', WUBRG: 'five-color' };
+function styleHits(cards) {
+  const hit = {};
+  cards.forEach(c => { let t = cardText(c).replace(/\([^)]*\)/g, '').toLowerCase(); t = t.split(c.name.split(' // ')[0].toLowerCase()).join('~');
+    for (const k in STYLES) { const n = STYLES[k].rx.filter(rx => rx.test(t)).length + (STYLES[k].test && STYLES[k].test(c) ? 1 : 0); if (n) hit[k] = Math.max(hit[k] || 0, n > 1 ? 1.25 : 1); } });
+  return hit;
+}
+const POOLS = new Map();
+async function commanderPool(id) {
+  if (POOLS.has(id)) return POOLS.get(id);
+  const list = [], decks = new Map(), pairs = [];
+  const [page, singles] = await Promise.all([edhPage('/commanders/' + EDH_COLORS[id]), sfAll('is:commander legal:commander -t:background id=' + id + PAPER)]);
+  if (page) page.container.json_dict.cardlists.forEach(l => l.cardviews.forEach(v => { if (v.names) pairs.push(v); else decks.set(keyOf(v.name), v.num_decks); }));
+  singles.forEach(c => list.push({ cards: [c], decks: decks.get(keyOf(c.name)) || 0 }));
+  if (id.length === 4 && pairs.length) {        // few single commanders have four colors, so include partner pairs
+    const found = await cheapestCards(pairs.flatMap(p => p.names));
+    pairs.forEach(p => { const cs = p.names.map(n => found.get(keyOf(n))); if (cs.every(Boolean) && wubrg(colorsOf(cs)) === id) list.push({ cards: cs, decks: p.num_decks }); });
+  }
+  list.forEach(x => { x.name = x.cards.map(c => c.name.split(' // ')[0]).join(' + '); x.hits = styleHits(x.cards); x.price = x.cards.reduce((s, c) => s + (usdOf(c) || 0), 0); });
+  if (list.length) POOLS.set(id, list);
+  return list;
+}
+async function sfAll(q) {
+  let url = 'https://api.scryfall.com/cards/search?order=edhrec&q=' + encodeURIComponent(q), out = [];
+  for (let i = 0; url && i < 4; i++) { const r = await sfFetch(url); if (r.status === 404) break; if (!r.ok) { if (out.length) break; throw new Error('Scryfall returned ' + r.status); } const j = await r.json(); out = out.concat(j.data.map(tidyCard)); url = j.has_more ? j.next_page : null; }
+  return out;
+}
+async function matchCommanders(id, r) {
+  const pool = await commanderPool(id), top = Math.max(.5, r.styles[r.top[0]]), want = {}, inTheme = new Map();
+  r.top.forEach(k => { if (r.styles[k] > 0) want[k] = r.styles[k] / top; });
+  // What people really build each commander for, in these colors
+  await Promise.all(r.top.slice(0, 3).filter(k => want[k]).flatMap(k => STYLES[k].theme.slice(0, 2).map(async t => {
+    const p = await edhPage('/tags/' + t + '/' + EDH_COLORS[id]); if (!p) return;
+    p.container.json_dict.cardlists.filter(l => /Commanders/.test(l.header)).forEach(l => l.cardviews.forEach(v => { if (v.lift !== undefined && v.lift <= 1) return; const n = keyOf(v.name); if (!inTheme.has(n)) inTheme.set(n, new Set()); inTheme.get(n).add(k); }));
+  })));
+  const common = {}; for (const k in STYLES) common[k] = pool.filter(x => x.hits[k]).length / pool.length;
+  const target = [1, 1.7, 2.6, 4][r.tier] + r.cx * .45;
+  const scored = pool.map(x => {
+    const themes = inTheme.get(keyOf(x.cards[0].name)) || new Set(), parts = [], n = Object.keys(x.hits).length;
+    for (const k in want) { const v = want[k] * ((x.hits[k] ? x.hits[k] * (1.25 - common[k]) : 0) + (themes.has(k) ? (pool.length > 100 ? .55 : .35) : 0)); if (v) parts.push([k, v, !!x.hits[k]]); }
+    parts.sort((a, b) => b[1] - a[1]);
+    const text = x.cards.map(cardText).join(' ') + x.cards.map(frontType).join(' '), tribe = r.tribe.find(t => new RegExp('\\b' + t + '(s|es)?\\b').test(text) || (t === 'Elf' && /\bElves\b/.test(text)));
+    const level = x.cards.reduce((s, c) => s + cardText(c).length, 0) / 170 + (x.cards[0].cmc >= 7 ? .5 : 0);
+    const score = parts.reduce((s, p) => s + p[1], 0) / Math.sqrt(1 + .3 * Math.max(0, n - parts.length)) + (tribe ? .6 : 0) + .55 * Math.min(1, Math.log10(1 + x.decks) / 4.5)
+      - .45 * Math.max(0, level - target) - (r.tier === 3 && r.cx > 0 ? .25 * Math.max(0, 1.2 - level) : 0);
+    if (r.tier <= 1 && x.cards.some(c => GAME_CHANGERS.has(keyOf(c.name)))) return { ...x, score: score - .6, parts, tribe, main: parts[0] && parts[0][0] };
+    return { ...x, score, parts, tribe, main: parts[0] && parts[0][0] };
+  }).sort((a, b) => b.score - a.score);
+  // Keep the list varied: each repeat of the same playstyle or tribe has to earn its place.
+  const out = [], seen = {};
+  while (scored.length && out.length < 60) {
+    let bi = 0, bv = -99;
+    for (let i = 0; i < Math.min(scored.length, 40); i++) { const c = scored[i], v = c.score - .16 * (seen[c.main] || 0) - (c.tribe ? .22 * (seen['t' + c.tribe] || 0) : 0); if (v > bv) { bv = v; bi = i; } }
+    const c = scored.splice(bi, 1)[0]; seen[c.main] = (seen[c.main] || 0) + 1; if (c.tribe) seen['t' + c.tribe] = (seen['t' + c.tribe] || 0) + 1; out.push(c);
+  }
+  return { list: out, total: pool.length };
+}
+function whyMatch(x) {
+  const own = x.parts.filter(p => p[2]).slice(0, 2).map(p => STYLES[p[0]].does), built = x.parts.filter(p => !p[2]).slice(0, 1).map(p => STYLES[p[0]].label), bits = [];
+  if (own.length) bits.push((x.cards.length > 1 ? 'This pair ' + own.join(' and ') : own.join(' and ').replace(/^./, m => m.toUpperCase())) + '.');
+  if (built.length && own.length < 2) bits.push('Players often build it for ' + built[0] + '.');
+  if (x.tribe) bits.push('Matches your sidekick (' + x.tribe + ').');
+  return bits.join(' ') || 'Not an exact playstyle match, but playable in your colors.';
+}
+
+// ---------- Quiz screens ----------
+let quizAnswers = [], quizCurrent = 0, quizResult = null;
+function startQuiz() { quizAnswers = new Array(QUESTIONS.length).fill(null); quizCurrent = 0; renderQuestion(); }
+function renderQuestion() {
+  const q = QUESTIONS[quizCurrent], total = QUESTIONS.length, box = $id('quiz-options');
+  $id('quiz-q-num').textContent = 'Question ' + (quizCurrent + 1) + ' of ' + total;
+  $id('quiz-question').innerHTML = q.emoji + ' ' + q.q + (q.note ? '<div class="dim" style="font:15px/1.5 Nunito,sans-serif;margin-top:8px">' + q.note + '</div>' : '');
+  $id('quiz-progress').style.width = (quizCurrent / total * 100) + '%';
+  box.innerHTML = '';
+  q.options.forEach((o, i) => {
+    const b = el('button', 'quiz-option' + (quizAnswers[quizCurrent] === i ? ' selected' : '')); b.type = 'button'; b.setAttribute('aria-pressed', String(quizAnswers[quizCurrent] === i));
+    b.innerHTML = '<span class="quiz-option-emoji">' + o.emoji + '</span><span>' + o.text + '</span>';
+    b.addEventListener('click', () => { quizAnswers[quizCurrent] = i; box.querySelectorAll('.quiz-option').forEach(x => { x.classList.toggle('selected', x === b); x.setAttribute('aria-pressed', String(x === b)); }); $id('quiz-next').disabled = false; });
+    box.appendChild(b);
+  });
+  $id('quiz-next').disabled = quizAnswers[quizCurrent] === null;
+  $id('quiz-prev').style.visibility = quizCurrent ? 'visible' : 'hidden';
+  $id('quiz-next').textContent = quizCurrent === total - 1 ? 'See my result' : 'Next →';
+}
+$id('quiz-next').addEventListener('click', () => {
+  if (quizAnswers[quizCurrent] === null) return;
+  if (quizCurrent < QUESTIONS.length - 1) { quizCurrent++; renderQuestion(); $id('quiz-q-num').scrollIntoView({ block: 'center' }); }
+  else { quizResult = readQuiz(quizAnswers); showView('result-view'); showResult(quizResult); }
+});
+$id('quiz-prev').addEventListener('click', () => { if (quizCurrent) { quizCurrent--; renderQuestion(); } });
+
+const PIP_COLORS = { W: '#f9e8a0', U: '#6ab0f5', B: '#c084fc', R: '#f87171', G: '#4ade80' };
+const COLOR_WORDS = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+function showResult(r) {
+  const id = identityOf(r.colors, r.count), data = COLOR_IDENTITIES[id], root = $id('result-content'), a = STYLES[r.top[0]], b = STYLES[r.top[1]];
+  root.innerHTML = '<div class="result-reveal" style="margin-bottom:28px"><div class="result-pips">' + data.colors.map(c => '<div class="result-pip" style="background:' + PIP_COLORS[c] + '26;border:2px solid ' + PIP_COLORS[c] + ';color:' + PIP_COLORS[c] + '">' + c + '</div>').join('') + '</div><div class="result-identity-name">You are ' + data.name + '</div><div class="result-guild">' + data.guild + '</div><p class="result-identity-desc" style="margin-bottom:0">' + data.desc + '</p></div>'
+    + '<div class="result-why-box"><strong class="b-h">Your playstyle: ' + a.title + '</strong><p>You enjoy ' + a.you + '. There’s some ' + b.title + ' in you too: ' + b.you + '.</p></div>';
+  const vals = Object.values(r.colors), lo = Math.min(...vals), hi = Math.max(...vals), bars = el('div', 'q-scores');
+  bars.innerHTML = Object.entries(r.colors).sort((x, y) => y[1] - x[1]).map(([c, v]) => '<div><span>' + COLOR_WORDS[c] + '</span><i style="background:' + PIP_COLORS[c] + ';width:' + Math.round(8 + 92 * (v - lo) / ((hi - lo) || 1)) + '%"></i></div>').join('');
+  root.appendChild(bars);
+  const pick = el('div', 'field'); pick.style.textAlign = 'center'; pick.innerHTML = '<span class="lab">How many colors?</span><div class="chips" style="justify-content:center" role="group" aria-label="How many colors"></div>';
+  const chips = pick.querySelector('.chips');
+  [1, 2, 3, 4, 5].forEach(n => { const c = button(String(n), 'chip', () => { r.count = n; const y = window.scrollY; showResult(r); window.scrollTo(0, y); }); c.setAttribute('aria-pressed', String(n === r.count)); chips.appendChild(c); });
+  root.appendChild(pick);
+  if (r.count >= 4) root.insertAdjacentHTML('beforeend', '<p class="note">' + (r.tier <= 1 ? 'Heads up: ' : '') + (r.count === 4 ? 'Few commanders have exactly four colors, so this list includes popular partner pairs. ' : '') + 'Decks with this many colors lean on lands that make several colors, so plan a bit more of your budget for them.</p>');
+  const sec = el('div'); sec.innerHTML = '<h2 class="b-h">Commanders that fit you</h2><p class="dim" aria-live="polite">' + busy('Comparing every ' + data.guild + ' commander with your answers') + '</p>'; root.appendChild(sec);
+  const act = el('div', 'result-actions');
+  act.append(button('Retake the quiz', 'result-btn-retake', () => { startQuiz(); showView('quiz-view'); }), button('Search for a commander', 'result-btn-analyzer', () => { B.colors = data.colors.slice(); startBuilder(null); }));
+  root.appendChild(act);
+  setTimeout(() => root.querySelectorAll('.result-pip').forEach((p, i) => setTimeout(() => p.classList.add('show'), i * 200)), 80);
+  const run = showResult.run = (showResult.run || 0) + 1;
+  matchCommanders(id, r).then(m => {
+    if (run !== showResult.run) return;
+    if (!m.list.length) throw new Error('none');
+    sec.querySelector('p').textContent = 'Best matches from ' + m.total.toLocaleString() + ' commanders in these colors. Tap a card to read it.';
+    const grid = el('div', 'result-commanders'); sec.appendChild(grid); let shown = 0;
+    const more = button('Show more matches', 'btn-sm', () => add()), wrap = el('div'); wrap.style.cssText = 'text-align:center;margin-bottom:32px'; wrap.appendChild(more); sec.appendChild(wrap);
+    const add = () => { m.list.slice(shown, shown + 6).forEach(x => grid.appendChild(matchCard(x))); shown += 6; if (shown >= m.list.length) wrap.remove(); };
+    add();
+  }).catch(() => { if (run === showResult.run) { sec.querySelector('p').innerHTML = 'Could not load commanders. Check your connection. '; sec.querySelector('p').appendChild(button('Try again', 'btn-sm', () => showResult(r))); } });
+}
+function matchCard(x) {
+  const c = el('div', 'result-cmdr-card'), pics = el('div', x.cards.length > 1 ? 'duo' : '');
+  x.cards.forEach(card => { const b = el('button', 'pick'); b.type = 'button'; b.setAttribute('aria-label', 'Read ' + card.name); b.innerHTML = '<img loading="lazy" alt="" src="' + escapeHtml(getCardImageUrl(card, 'normal') || '') + '" style="margin:0">'; b.addEventListener('click', () => openCardModal(card)); pics.appendChild(b); });
+  const pop = x.decks >= 10000 ? 'Very popular' : x.decks && x.decks < 1500 || !x.decks ? 'Hidden gem' : 'Well liked', body = el('div', 'result-cmdr-body');
+  body.innerHTML = '<div class="result-cmdr-name">' + escapeHtml(x.name) + '</div><div class="result-cmdr-why" style="font-size:13px">' + escapeHtml(whyMatch(x)) + '</div><div class="dim" style="margin-bottom:12px">' + pop + (x.price ? ', about ' + usd(x.price) : '') + '</div>';
+  body.appendChild(button('Build this deck', 'btn-sm go', () => { startBuilder(x.cards[0]); if (x.cards[1]) { B.cmdrs[1] = x.cards[1]; renderBuilder(); loadThemes(); } }));
+  c.append(pics, body); return c;
+}
 
 loadNightly();
 // Show landing on load
